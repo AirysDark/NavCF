@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   build:
-    # Native Linux runner + open-source Windows CE cross-toolchain.
-    # No self-hosted runner or Visual Studio 2008 archive/secrets required.
+    # GitHub-hosted Linux runner + open-source Windows CE cross-toolchain.
+    # No self-hosted runner, VS2008 archive, or toolchain secrets required.
     runs-on: ubuntu-24.04
     steps:
       - name: Check out CEWL
@@ -44,15 +44,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source "$RUNNER_TEMP/ce-toolchain/setup-env.sh"
-          cmake -S CEWL -B build/CEWL-Debug -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build/CEWL-Debug --parallel 2
-          cmake -S CEWL -B build/CEWL-Release -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/CEWL-Release --parallel 2
-          test -s build/CEWL-Debug/navmanshell.exe
-          test -s build/CEWL-Release/navmanshell.exe
-          file build/CEWL-Debug/navmanshell.exe
-          file build/CEWL-Release/navmanshell.exe
+          cd "$RUNNER_TEMP/ce-toolchain"
+          source ./setup-env.sh
+          cmake -S "$GITHUB_WORKSPACE/CEWL" -B "$GITHUB_WORKSPACE/build/CEWL-Debug" -DCMAKE_BUILD_TYPE=Debug
+          cmake --build "$GITHUB_WORKSPACE/build/CEWL-Debug" --parallel 2
+          cmake -S "$GITHUB_WORKSPACE/CEWL" -B "$GITHUB_WORKSPACE/build/CEWL-Release" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$GITHUB_WORKSPACE/build/CEWL-Release" --parallel 2
+          test -s "$GITHUB_WORKSPACE/build/CEWL-Debug/navmanshell.exe"
+          test -s "$GITHUB_WORKSPACE/build/CEWL-Release/navmanshell.exe"
+          file "$GITHUB_WORKSPACE/build/CEWL-Debug/navmanshell.exe"
+          file "$GITHUB_WORKSPACE/build/CEWL-Release/navmanshell.exe"
 
       - name: Upload CEWL ARMV4I executables and logs
         if: always()
