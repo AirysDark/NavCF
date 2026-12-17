@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="Windows-1252"?>
-<VisualStudioProject ProjectType="Visual C++" Version="9.00" Name="navmanshell" ProjectGUID="{B6F7B2A1-5E5C-4A7B-9D13-CEWL20080001}" RootNamespace="navmanshell" Keyword="Win32Proj">
+<VisualStudioProject ProjectType="Visual C++" Version="9.00" Name="navmanshell" ProjectGUID="{B6F7B2A1-5E5C-4A7B-9D13-CE0120080001}" RootNamespace="navmanshell" Keyword="Win32Proj">
  <Platforms><Platform Name="Windows Mobile 6 Professional SDK (ARMV4I)"/></Platforms>
  <ToolFiles/>
  <Configurations>
