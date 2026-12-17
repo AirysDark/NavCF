@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="Windows-1252"?>
+<VisualStudioProject ProjectType="Visual C++" Version="9.00" Name="navmanshell" ProjectGUID="{B6F7B2A1-5E5C-4A7B-9D13-CEWL20080001}" RootNamespace="navmanshell" Keyword="Win32Proj">
+ <Platforms><Platform Name="Windows Mobile 6 Professional SDK (ARMV4I)"/></Platforms>
+ <ToolFiles/>
+ <Configurations>
+  <Configuration Name="Debug|Windows Mobile 6 Professional SDK (ARMV4I)" OutputDirectory="$(SolutionDir)$(ConfigurationName)" IntermediateDirectory="$(ConfigurationName)" ConfigurationType="1" CharacterSet="1">
+   <Tool Name="VCCLCompilerTool" Optimization="0" PreprocessorDefinitions="WIN32;_DEBUG;_WINDOWS;UNDER_CE" RuntimeLibrary="1" UsePrecompiledHeader="0" WarningLevel="3"/>
+   <Tool Name="VCLinkerTool" AdditionalOptions="/SUBSYSTEM:WINDOWSCE,5.02" LinkIncremental="2" GenerateDebugInformation="TRUE" SubSystem="Windows" TargetMachine="0"/>
+   <Tool Name="VCResourceCompilerTool"/><Tool Name="VCManifestTool"/><Tool Name="VCPostBuildEventTool"/><Tool Name="VCPreBuildEventTool"/><Tool Name="VCPreLinkEventTool"/><Tool Name="VCMIDLTool"/>
+  </Configuration>
+  <Configuration Name="Release|Windows Mobile 6 Professional SDK (ARMV4I)" OutputDirectory="$(SolutionDir)$(ConfigurationName)" IntermediateDirectory="$(ConfigurationName)" ConfigurationType="1" CharacterSet="1">
+   <Tool Name="VCCLCompilerTool" Optimization="2" InlineFunctionExpansion="1" FavorSizeOrSpeed="1" PreprocessorDefinitions="WIN32;NDEBUG;_WINDOWS;UNDER_CE" RuntimeLibrary="0" UsePrecompiledHeader="0" WarningLevel="3"/>
+   <Tool Name="VCLinkerTool" AdditionalOptions="/SUBSYSTEM:WINDOWSCE,5.02" LinkIncremental="1" GenerateDebugInformation="TRUE" SubSystem="Windows" TargetMachine="0"/>
+   <Tool Name="VCResourceCompilerTool"/><Tool Name="VCManifestTool"/><Tool Name="VCPostBuildEventTool"/><Tool Name="VCPreBuildEventTool"/><Tool Name="VCPreLinkEventTool"/><Tool Name="VCMIDLTool"/>
+  </Configuration>
+ </Configurations>
+ <References/>
+ <Files><Filter Name="Source Files" Filter="cpp;c;cxx;rc;def"><File RelativePath=".\navmanshell.cpp"/></Filter><Filter Name="Header Files" Filter="h;hpp;hxx;hm;inl"/></Files>
+ <Globals/>
+</VisualStudioProject>
