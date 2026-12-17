@@ -12,92 +12,59 @@ permissions:
 
 jobs:
   build:
-    # GitHub-hosted runner. The licensed legacy toolchain must be supplied as a private
-    # archive because it is not installed on standard GitHub-hosted images.
-    runs-on: windows-2022
-    defaults:
-      run:
-        shell: powershell
-        working-directory: CEWL
+    # Native Linux runner + open-source Windows CE cross-toolchain.
+    # No self-hosted runner or Visual Studio 2008 archive/secrets required.
+    runs-on: ubuntu-24.04
     steps:
-      - name: Check out source
+      - name: Check out CEWL
         uses: actions/checkout@v4
 
-      - name: Check project files
+      - name: Install cross-toolchain build dependencies
         run: |
-          foreach ($file in @(".\CEWL.sln", ".\navmanshell.vcproj", ".\navmanshell.cpp")) {
-            if (!(Test-Path $file)) { throw "Missing required file: $file" }
-          }
+          sudo apt-get update
+          sudo apt-get install -y \
+            git make gcc g++ flex bison texinfo \
+            msitools p7zip-full wine cmake python3-pip python3-venv
 
-      - name: Restore legacy toolchain archive
-        shell: powershell
-        working-directory: .
-        env:
-          TOOLCHAIN_URL: ${{ secrets.CEWL_TOOLCHAIN_URL }}
-          TOOLCHAIN_SHA256: ${{ secrets.CEWL_TOOLCHAIN_SHA256 }}
+      - name: Fetch Windows CE cross-toolchain
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:TOOLCHAIN_URL) -or [string]::IsNullOrWhiteSpace($env:TOOLCHAIN_SHA256)) {
-            throw @"
-          CEWL needs the licensed Visual Studio 2008 compiler and Windows Mobile 6 Professional SDK.
-          They are not installed on GitHub-hosted runners. Add repository Actions secrets:
-            CEWL_TOOLCHAIN_URL    = HTTPS URL to your privately hosted, prepared toolchain ZIP
-            CEWL_TOOLCHAIN_SHA256 = SHA-256 checksum of that ZIP
-          The ZIP must contain a usable VS2008 installation tree and the ARMV4I SDK. Do not publish
-          Microsoft installation media or SDK files unless your licence permits redistribution.
-          "@
-          }
-          $archive = Join-Path $env:RUNNER_TEMP "cewl-toolchain.zip"
-          $destination = Join-Path $env:RUNNER_TEMP "cewl-toolchain"
-          Invoke-WebRequest -Uri $env:TOOLCHAIN_URL -OutFile $archive
-          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $env:TOOLCHAIN_SHA256.Trim().ToLowerInvariant()) {
-            throw "Toolchain archive SHA-256 mismatch. Expected $($env:TOOLCHAIN_SHA256), got $actual"
-          }
-          Expand-Archive -Path $archive -DestinationPath $destination -Force
-          $vs = Get-ChildItem -Path $destination -Filter devenv.com -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($null -eq $vs) { throw "The toolchain archive did not contain devenv.com." }
-          "CEWL_VS_PATH=$($vs.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          git clone --depth 1 https://github.com/Hedy88/ce-toolchain.git "$RUNNER_TEMP/ce-toolchain"
+          python3 -m venv "$RUNNER_TEMP/ce-toolchain-venv"
+          "$RUNNER_TEMP/ce-toolchain-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/ce-toolchain-venv/bin/pip" install -e "$RUNNER_TEMP/ce-toolchain[dev]"
+          echo "$RUNNER_TEMP/ce-toolchain-venv/bin" >> "$GITHUB_PATH"
 
-      - name: Verify ARMV4I SDK
+      - name: Build ARMV4I Windows Mobile 6 toolchain
         run: |
-          $devenv = $env:CEWL_VS_PATH
-          if (!(Test-Path $devenv)) { throw "VS2008 devenv.com was not restored." }
-          $vsRoot = Split-Path (Split-Path (Split-Path $devenv -Parent) -Parent) -Parent
-          $sdkRoots = @(
-            (Join-Path $vsRoot "SmartDevices\SDK"),
-            (Join-Path $vsRoot "VC\ce"),
-            (Join-Path $env:RUNNER_TEMP "cewl-toolchain")
-          )
-          $sdkFound = $false
-          foreach ($root in $sdkRoots) {
-            if (Test-Path $root) {
-              $match = Get-ChildItem -Path $root -Recurse -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -match "Windows Mobile 6 Professional SDK|ARMV4I" } |
-                Select-Object -First 1
-              if ($match) { $sdkFound = $true; break }
-            }
-          }
-          if (!$sdkFound) { throw "Could not verify the Windows Mobile 6 Professional ARMV4I SDK in the toolchain archive." }
+          ce-toolchain doctor
+          ce-toolchain build-toolchain
+          ce-toolchain install-sysroot wm6-professional-arm
 
-      - name: Build ARMV4I Debug
+      - name: Configure and build CEWL Debug and Release
+        shell: bash
         run: |
-          & $env:CEWL_VS_PATH ".\CEWL.sln" /Build "Debug|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-debug.log"
-          if ($LASTEXITCODE -ne 0) { Get-Content ".\build-debug.log" -ErrorAction SilentlyContinue; throw "Debug build failed: $LASTEXITCODE" }
+          set -euo pipefail
+          source "$RUNNER_TEMP/ce-toolchain/setup-env.sh"
+          cmake -S CEWL -B build/CEWL-Debug -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build/CEWL-Debug --parallel 2
+          cmake -S CEWL -B build/CEWL-Release -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/CEWL-Release --parallel 2
+          test -s build/CEWL-Debug/navmanshell.exe
+          test -s build/CEWL-Release/navmanshell.exe
+          file build/CEWL-Debug/navmanshell.exe
+          file build/CEWL-Release/navmanshell.exe
 
-      - name: Build ARMV4I Release
-        run: |
-          & $env:CEWL_VS_PATH ".\CEWL.sln" /Build "Release|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-release.log"
-          if ($LASTEXITCODE -ne 0) { Get-Content ".\build-release.log" -ErrorAction SilentlyContinue; throw "Release build failed: $LASTEXITCODE" }
-
-      - name: Upload build artifacts and logs
+      - name: Upload CEWL ARMV4I executables and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CEWL-ARMV4I
+          name: CEWL-WindowsMobile6-ARMV4I
           path: |
-            CEWL/Debug/navmanshell.exe
-            CEWL/Release/navmanshell.exe
-            CEWL/build-debug.log
-            CEWL/build-release.log
+            build/CEWL-Debug/navmanshell.exe
+            build/CEWL-Release/navmanshell.exe
+            build/CEWL-Debug/CMakeFiles/CMakeOutput.log
+            build/CEWL-Debug/CMakeFiles/CMakeError.log
+            build/CEWL-Release/CMakeFiles/CMakeOutput.log
+            build/CEWL-Release/CMakeFiles/CMakeError.log
           if-no-files-found: warn
           retention-days: 14
