@@ -12,8 +12,9 @@ permissions:
 
 jobs:
   build:
-    # Requires a self-hosted Windows runner with VS2008 and the Windows Mobile 6 Professional SDK.
-    runs-on: [self-hosted, Windows, X64, CEWL]
+    # GitHub-hosted runner. The licensed legacy toolchain must be supplied as a private
+    # archive because it is not installed on standard GitHub-hosted images.
+    runs-on: windows-2022
     defaults:
       run:
         shell: powershell
@@ -21,33 +22,75 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Verify legacy toolchain
+
+      - name: Check project files
         run: |
-          $vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio 9.0"
-          if (!(Test-Path $vsRoot) -and [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) { $vsRoot = Join-Path [Environment]::GetEnvironmentVariable('ProgramFiles(x86)') "Microsoft Visual Studio 9.0" }
-          $devenv = Join-Path $vsRoot "Common7\IDE\devenv.com"
-          if (!(Test-Path $devenv)) { throw "Visual Studio 2008 not found. Install VS2008 and the Windows Mobile 6 Professional SDK on this runner." }
-          foreach ($file in @(".\CEWL.sln", ".\navmanshell.vcproj", ".\navmanshell.cpp")) { if (!(Test-Path $file)) { throw "Missing required file: $file" } }
+          foreach ($file in @(".\CEWL.sln", ".\navmanshell.vcproj", ".\navmanshell.cpp")) {
+            if (!(Test-Path $file)) { throw "Missing required file: $file" }
+          }
+
+      - name: Restore legacy toolchain archive
+        shell: powershell
+        working-directory: .
+        env:
+          TOOLCHAIN_URL: ${{ secrets.CEWL_TOOLCHAIN_URL }}
+          TOOLCHAIN_SHA256: ${{ secrets.CEWL_TOOLCHAIN_SHA256 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TOOLCHAIN_URL) -or [string]::IsNullOrWhiteSpace($env:TOOLCHAIN_SHA256)) {
+            throw @"
+          CEWL needs the licensed Visual Studio 2008 compiler and Windows Mobile 6 Professional SDK.
+          They are not installed on GitHub-hosted runners. Add repository Actions secrets:
+            CEWL_TOOLCHAIN_URL    = HTTPS URL to your privately hosted, prepared toolchain ZIP
+            CEWL_TOOLCHAIN_SHA256 = SHA-256 checksum of that ZIP
+          The ZIP must contain a usable VS2008 installation tree and the ARMV4I SDK. Do not publish
+          Microsoft installation media or SDK files unless your licence permits redistribution.
+          "@
+          }
+          $archive = Join-Path $env:RUNNER_TEMP "cewl-toolchain.zip"
+          $destination = Join-Path $env:RUNNER_TEMP "cewl-toolchain"
+          Invoke-WebRequest -Uri $env:TOOLCHAIN_URL -OutFile $archive
+          $actual = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:TOOLCHAIN_SHA256.Trim().ToLowerInvariant()) {
+            throw "Toolchain archive SHA-256 mismatch. Expected $($env:TOOLCHAIN_SHA256), got $actual"
+          }
+          Expand-Archive -Path $archive -DestinationPath $destination -Force
+          $vs = Get-ChildItem -Path $destination -Filter devenv.com -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($null -eq $vs) { throw "The toolchain archive did not contain devenv.com." }
+          "CEWL_VS_PATH=$($vs.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Verify ARMV4I SDK
+        run: |
+          $devenv = $env:CEWL_VS_PATH
+          if (!(Test-Path $devenv)) { throw "VS2008 devenv.com was not restored." }
+          $vsRoot = Split-Path (Split-Path (Split-Path $devenv -Parent) -Parent) -Parent
+          $sdkRoots = @(
+            (Join-Path $vsRoot "SmartDevices\SDK"),
+            (Join-Path $vsRoot "VC\ce"),
+            (Join-Path $env:RUNNER_TEMP "cewl-toolchain")
+          )
+          $sdkFound = $false
+          foreach ($root in $sdkRoots) {
+            if (Test-Path $root) {
+              $match = Get-ChildItem -Path $root -Recurse -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -match "Windows Mobile 6 Professional SDK|ARMV4I" } |
+                Select-Object -First 1
+              if ($match) { $sdkFound = $true; break }
+            }
+          }
+          if (!$sdkFound) { throw "Could not verify the Windows Mobile 6 Professional ARMV4I SDK in the toolchain archive." }
+
       - name: Build ARMV4I Debug
         run: |
-          $vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio 9.0"
-          if (!(Test-Path $vsRoot) -and [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) { $vsRoot = Join-Path [Environment]::GetEnvironmentVariable('ProgramFiles(x86)') "Microsoft Visual Studio 9.0" }
-          $devenv = Join-Path $vsRoot "Common7\IDE\devenv.com"
-          & $devenv ".\CEWL.sln" /Build "Debug|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-debug.log"
+          & $env:CEWL_VS_PATH ".\CEWL.sln" /Build "Debug|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-debug.log"
           if ($LASTEXITCODE -ne 0) { Get-Content ".\build-debug.log" -ErrorAction SilentlyContinue; throw "Debug build failed: $LASTEXITCODE" }
+
       - name: Build ARMV4I Release
         run: |
-          $vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio 9.0"
-          if (!(Test-Path $vsRoot) -and [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) { $vsRoot = Join-Path [Environment]::GetEnvironmentVariable('ProgramFiles(x86)') "Microsoft Visual Studio 9.0" }
-          $devenv = Join-Path $vsRoot "Common7\IDE\devenv.com"
-          & $devenv ".\CEWL.sln" /Build "Release|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-release.log"
+          & $env:CEWL_VS_PATH ".\CEWL.sln" /Build "Release|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-release.log"
           if ($LASTEXITCODE -ne 0) { Get-Content ".\build-release.log" -ErrorAction SilentlyContinue; throw "Release build failed: $LASTEXITCODE" }
-      - name: Locate executable
-        run: |
-          $exe = Get-ChildItem -Path . -Filter "navmanshell.exe" -Recurse | Select-Object -First 1
-          if ($null -eq $exe) { throw "Build completed but navmanshell.exe was not found." }
-          Write-Host "Built executable: $($exe.FullName)"
-      - name: Upload build artifacts
+
+      - name: Upload build artifacts and logs
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: CEWL-ARMV4I
