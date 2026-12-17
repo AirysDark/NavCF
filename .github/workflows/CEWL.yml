@@ -24,21 +24,21 @@ jobs:
       - name: Verify legacy toolchain
         run: |
           $vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio 9.0"
-          if (!(Test-Path $vsRoot) -and $env:ProgramFilesx86) { $vsRoot = Join-Path $env:ProgramFilesx86 "Microsoft Visual Studio 9.0" }
+          if (!(Test-Path $vsRoot) -and [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) { $vsRoot = Join-Path [Environment]::GetEnvironmentVariable('ProgramFiles(x86)') "Microsoft Visual Studio 9.0" }
           $devenv = Join-Path $vsRoot "Common7\IDE\devenv.com"
           if (!(Test-Path $devenv)) { throw "Visual Studio 2008 not found. Install VS2008 and the Windows Mobile 6 Professional SDK on this runner." }
           foreach ($file in @(".\CEWL.sln", ".\navmanshell.vcproj", ".\navmanshell.cpp")) { if (!(Test-Path $file)) { throw "Missing required file: $file" } }
       - name: Build ARMV4I Debug
         run: |
           $vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio 9.0"
-          if (!(Test-Path $vsRoot) -and $env:ProgramFilesx86) { $vsRoot = Join-Path $env:ProgramFilesx86 "Microsoft Visual Studio 9.0" }
+          if (!(Test-Path $vsRoot) -and [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) { $vsRoot = Join-Path [Environment]::GetEnvironmentVariable('ProgramFiles(x86)') "Microsoft Visual Studio 9.0" }
           $devenv = Join-Path $vsRoot "Common7\IDE\devenv.com"
           & $devenv ".\CEWL.sln" /Build "Debug|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-debug.log"
           if ($LASTEXITCODE -ne 0) { Get-Content ".\build-debug.log" -ErrorAction SilentlyContinue; throw "Debug build failed: $LASTEXITCODE" }
       - name: Build ARMV4I Release
         run: |
           $vsRoot = Join-Path $env:ProgramFiles "Microsoft Visual Studio 9.0"
-          if (!(Test-Path $vsRoot) -and $env:ProgramFilesx86) { $vsRoot = Join-Path $env:ProgramFilesx86 "Microsoft Visual Studio 9.0" }
+          if (!(Test-Path $vsRoot) -and [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) { $vsRoot = Join-Path [Environment]::GetEnvironmentVariable('ProgramFiles(x86)') "Microsoft Visual Studio 9.0" }
           $devenv = Join-Path $vsRoot "Common7\IDE\devenv.com"
           & $devenv ".\CEWL.sln" /Build "Release|Windows Mobile 6 Professional SDK (ARMV4I)" /Out ".\build-release.log"
           if ($LASTEXITCODE -ne 0) { Get-Content ".\build-release.log" -ErrorAction SilentlyContinue; throw "Release build failed: $LASTEXITCODE" }
