@@ -1,41 +1,46 @@
 # CEWL — Custom Windows CE Launcher
 
-This folder contains the initial source and notes for the Navman Drive Duo 2.0 custom shell work discussed in ChatGPT.
+CEWL is the custom fullscreen menu prototype for the Navman Drive Duo 2.0.
 
 ## Target
 
-- Visual Studio 2008 native C++ toolchain
-- Windows Mobile 6 Professional SDK
-- ARMV4I
-- Windows CE / Windows Mobile APIs
+- Windows Mobile 6 Professional / Windows CE 5.2
+- ARMV4I-compatible ARM target
+- Native C++ and Windows CE APIs
 
 ## Files
 
-- `navmanshell.cpp` — native fullscreen touchscreen menu prototype.
-- `boot-config-example.ini` — startup-process configuration reference.
-- `CEWL.sln` and `navmanshell.vcproj` — Visual Studio 2008 solution and project.
+- `navmanshell.cpp` — native touchscreen menu prototype.
+- `CMakeLists.txt` — cross-platform build definition.
+- `CEWL.sln` and `navmanshell.vcproj` — original Visual Studio 2008 project files for local legacy builds.
+- `boot-config-example.ini` — startup configuration reference.
 
 ## GitHub Actions build
 
-The `CEWL` workflow now runs on a GitHub-hosted `windows-2022` runner. It does not require a permanently running self-hosted runner, but the legacy compiler and SDK are **not preinstalled** on standard GitHub-hosted runners.
+The `CEWL` workflow now uses a GitHub-hosted **Ubuntu 24.04** runner and the open-source [Hedy88/ce-toolchain](https://github.com/Hedy88/ce-toolchain) project. It no longer needs the `CEWL_TOOLCHAIN_URL` or `CEWL_TOOLCHAIN_SHA256` secrets, Visual Studio 2008, or a self-hosted runner.
 
-To enable the build, configure these repository Actions secrets:
+The workflow installs Linux build dependencies, builds the ARM Windows CE cross-compiler, installs the `wm6-professional-arm` sysroot, then builds Debug and Release executables using CMake. The toolchain obtains and checksum-verifies the required Microsoft SDK components at build time rather than storing them in this repository. The first run may take a while because it compiles GCC and its supporting tools.
 
-- `CEWL_TOOLCHAIN_URL` — HTTPS URL to a privately hosted ZIP of a prepared, usable Visual Studio 2008 installation tree with the Windows Mobile 6 Professional SDK and ARMV4I support.
-- `CEWL_TOOLCHAIN_SHA256` — SHA-256 checksum of that ZIP, used to verify the downloaded archive.
+When the workflow succeeds, open the GitHub Actions run and download the `CEWL-WindowsMobile6-ARMV4I` artifact. It should contain `navmanshell.exe` for Debug and Release.
 
-The archive must preserve the installed toolchain's directory structure and contain `devenv.com`. It must include the SDK files required by the project. The workflow downloads it to the ephemeral runner, verifies the checksum, extracts it, then attempts Debug and Release ARMV4I builds and uploads executables/logs.
+The workflow change has been committed, but **the new cross-compilation workflow has not yet been confirmed by a successful run**. Check the Actions logs for any source compatibility or toolchain issues.
 
-**Licensing:** Do not put Microsoft Visual Studio or SDK installation files in a public repository or redistribute them unless your licence permits it. Use a private, access-controlled source and ensure the toolchain archive can legally be used in this way. A plain SDK installer or an unconfigured installer bundle is not the same as a prepared toolchain tree and will not work with this workflow as written.
+## Local build using the open-source toolchain
 
-The workflow change has not yet been verified by a successful build. The first run will need the two secrets and a valid prepared toolchain archive; otherwise it will stop with a diagnostic message.
+On Debian/Ubuntu, install the dependencies listed in the toolchain's README, then run:
 
-## Local build
+```bash
+git clone https://github.com/Hedy88/ce-toolchain.git
+cd ce-toolchain
+python3 -m pip install --user -e '.[dev]'
+ce-toolchain build-toolchain
+ce-toolchain install-sysroot wm6-professional-arm
+source ./setup-env.sh
+cmake -S /path/to/NavCF/CEWL -B /tmp/cewl-build -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/cewl-build
+```
 
-1. Open `CEWL.sln` in Visual Studio 2008.
-2. Select **Windows Mobile 6 Professional SDK (ARMV4I)**.
-3. Build → **Rebuild Solution**.
-4. Copy the resulting `navmanshell.exe` to the device and run it manually for testing.
+See the [toolchain documentation](https://github.com/Hedy88/ce-toolchain) for dependencies and troubleshooting. The original Visual Studio 2008 solution remains available as an alternative.
 
 ## Current prototype behaviour
 
@@ -56,8 +61,8 @@ The conversation described the VIDEO SD boot path as:
   MioPocket\\
 ```
 
-The reported “MioPocket not found” message means the launcher is looking for the expected folder. This repository does not include proprietary MioPocket or MortScript binaries.
+This is recorded as a reference only; this repository does not include proprietary MioPocket or MortScript binaries.
 
 ## Important
 
-This is a starter source snapshot based on the code and details recoverable from the conversation context. The earlier full source text was not available verbatim, so `navmanshell.cpp` is a clean Windows CE-compatible reconstruction of the described prototype rather than a byte-for-byte copy of the previous response.
+This is a starter source snapshot based on the details recoverable from the conversation context. `navmanshell.cpp` is a clean Windows CE-compatible reconstruction of the described prototype, not a byte-for-byte copy of an earlier response.
